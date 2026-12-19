@@ -2,13 +2,11 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"math"
 
 	"github.com/stefan-muehlebach/gc9503cv/binding"
 	"github.com/stefan-muehlebach/gc9503cv/geom"
 	"github.com/stefan-muehlebach/gg"
-	"github.com/stefan-muehlebach/gg/fonts"
 )
 
 type AdaGUIWin struct {
@@ -29,8 +27,8 @@ func NewAdaGUIWindow(bounds geom.Rectangle[int]) *AdaGUIWin {
 	main.Layout = NewVBoxLayout()
 	root.Add(main)
 
-	log.Printf("main.Bounds()       : %v", main.Bounds())
-	log.Printf("main.Bounds().Size(): %v", main.Bounds().Size())
+	//log.Printf("main.Bounds()       : %v", main.Bounds())
+	//log.Printf("main.Bounds().Size(): %v", main.Bounds().Size())
 
 	/*
 		btn1 := NewButton(24, 24)
@@ -113,7 +111,6 @@ func NewAdaGUIWindow(bounds geom.Rectangle[int]) *AdaGUIWin {
 	sld := NewSliderWithData(170, Horizontal, sldVal)
 	sld.SetRange(0.0, 2*math.Pi, math.Pi/36.0)
 	lbl := NewLabelWithData(str)
-	lbl.SetRegularFont(fonts.LucidaCalligraphyBold)
 	sld1Group.Add(sld, lbl)
 
 	sld2Group := NewGroup()

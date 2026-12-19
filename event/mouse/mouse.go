@@ -18,19 +18,36 @@ type Event struct {
 type Button int32
 
 const (
-	ButtonNone Button = iota
-	ButtonLeft
+	ButtonNone Button = 0
+
+	ButtonLeft Button = (1 << iota)
 	ButtonMiddle
 	ButtonRight
-
-	ButtonWheelUp    Button = -1
-	ButtonWheelDown  Button = -2
-	ButtonWheelLeft  Button = -3
-	ButtonWheelRight Button = -4
+	ButtonWheelUp
+	ButtonWheelDown
 )
 
 func (b Button) IsWheel() bool {
-	return b < 0
+	return b&(ButtonWheelUp|ButtonWheelDown) != 0x00
+}
+
+func (b Button) String() string {
+	switch b {
+	case ButtonNone:
+		return "None"
+	case ButtonLeft:
+		return "Left"
+	case ButtonMiddle:
+		return "Middle"
+	case ButtonRight:
+		return "Right"
+	case ButtonWheelUp:
+		return "WheelUp"
+	case ButtonWheelDown:
+		return "WheelDown"
+	default:
+		return fmt.Sprintf("mouse.Button(%d)", b)
+	}
 }
 
 type Direction uint8

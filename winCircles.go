@@ -4,6 +4,7 @@ import (
 	"log"
 	"math"
 	"math/rand/v2"
+	"sort"
 	"time"
 
 	"github.com/stefan-muehlebach/gc9503cv/geom"
@@ -13,6 +14,7 @@ import (
 
 const (
 	defNumCircles = 30
+	doTesting     = false
 )
 
 func RandVel(low, high float64) float64 {
@@ -30,13 +32,10 @@ type CircleWin struct {
 	canvas    *Group
 }
 
-func NewCircleWindow(bounds geom.Rectangle[int], numObjs int) *CircleWin {
+func NewCircleWindow(bounds geom.Rectangle[int]) *CircleWin {
 	a := &CircleWin{}
 	a.bounds = bounds
 	a.gc = gg.NewContext(a.bounds.Dx(), a.bounds.Dy())
-	if numObjs <= 0 {
-		numObjs = defNumCircles
-	}
 
 	root := NewGroup()
 	root.Layout = NewPadLayout(5)
@@ -49,10 +48,34 @@ func NewCircleWindow(bounds geom.Rectangle[int], numObjs int) *CircleWin {
 	//log.Printf("a.canvas.Bounds(): %v", a.canvas.Bounds())
 	//log.Printf("a.canvas.Rect()  : %v", a.canvas.Rect())
 
-	for range numObjs {
-		a.canvas.Add(NewCircle(a.canvas.Rect(), colors.Greens))
+	if !doTesting {
+		// A bunch of hungry random floating circles
+		for range defNumCircles {
+			a.canvas.Add(NewCircle(a.canvas.Rect(), colors.Purples))
+		}
+	} else {
+
+		// Test zone to study the effects of individual circles and
+		// their behaviour.
+		size1 := Point{50, 50}
+		size2 := Point{100, 100}
+		pos1 := Point{180, 180}
+		pos2 := Point{180, 960 - 180}
+
+		c1 := NewCircle(a.canvas.Rect(), colors.Blues)
+		c1.SetSize(size1)
+		c1.SetPos(pos1.Sub(size1.Mul(0.5)))
+		c1.vel = Point{0, 6}
+
+		c2 := NewCircle(a.canvas.Rect(), colors.Greens)
+		c2.SetSize(size2)
+		c2.SetPos(pos2.Sub(size2.Mul(0.5)))
+		c2.vel = Point{0, -2}
+
+		a.canvas.Add(c1, c2)
 	}
 
+	// Set event handler for almost all known events.
 	root.SetOnClick(func(ev InputEvent) {
 		log.Printf("Click in the root object")
 	})
@@ -60,7 +83,7 @@ func NewCircleWindow(bounds geom.Rectangle[int], numObjs int) *CircleWin {
 	a.canvas.SetOnClick(func(ev InputEvent) {
 		switch {
 		case ev.Button.IsSet(LeftButton):
-			c := NewCircle(a.canvas.Rect(), colors.Reds)
+			c := NewCircle(a.canvas.Rect(), colors.Greens)
 			pt := ev.Pos.Sub(a.canvas.Pos())
 			c.SetPos(pt.SubXY(c.r, c.r))
 			a.canvas.Add(c)
@@ -88,10 +111,20 @@ func (a *CircleWin) Update(t time.Time) {
 				continue
 			}
 			if this.Overlaps(other) {
-				t := other.r / (this.r + other.r)
-				this.fillColor = this.fillColor.Interpolate(other.fillColor, t)
-				this.r += math.Cbrt(other.r)
-				this.SetSize(Point{2 * this.r, 2 * this.r})
+				//t := other.r / (this.r + other.r)
+				//this.fillColor = this.fillColor.Interpolate(other.fillColor, t)
+				//this.r += math.Cbrt(other.r)
+				//this.SetSize(Point{2 * this.r, 2 * this.r})
+				if len(other.victims) > 0 {
+					this.victims = append(this.victims, other.victims...)
+				}
+				this.victims = append(this.victims, Victim{other.r, other.fillColor})
+				sort.Slice(this.victims, func(i, j int) bool {
+					return this.victims[i].r > this.victims[j].r
+				})
+				A1 := this.r * this.r * math.Pi
+				A2 := other.r * other.r * math.Pi
+				this.vel = this.vel.Mul(A1 / (A1 + A2)).Add(other.vel.Mul(A2 / (A1 + A2)))
 				a.canvas.childList.Remove(oel)
 			}
 		}
@@ -112,6 +145,11 @@ const (
 	velMax = 3.5
 )
 
+type Victim struct {
+	r         float64
+	fillColor colors.RGBA
+}
+
 type Circle struct {
 	nodeEmbed
 	rect                             Rectangle
@@ -119,6 +157,7 @@ type Circle struct {
 	r                                float64
 	fillColor                        colors.RGBA
 	isActive, isSelected, isDragging bool
+	victims                          []Victim
 }
 
 func NewCircle(rect Rectangle, colGrp colors.ColorGroup) *Circle {
@@ -138,6 +177,7 @@ func NewCircle(rect Rectangle, colGrp colors.ColorGroup) *Circle {
 	dir := 2.0 * math.Pi * rand.Float64()
 	c.vel = Point{vel * math.Sin(dir), vel * math.Cos(dir)}
 	c.fillColor = colors.RandColorByGroup(colGrp).Alpha(0.8)
+	c.victims = make([]Victim, 0)
 
 	c.SetOnPress(func(ev InputEvent) {
 		if ev.Button.IsSet(LeftButton) {
@@ -226,6 +266,13 @@ func (c *Circle) Draw(gc *gg.Context) {
 	gc.SetLineColor(c.BorderColor())
 	gc.SetFillColor(c.fillColor)
 	gc.FillStroke()
+
+	gc.SetLineWidth(c.BorderWidth())
+	for _, victim := range c.victims {
+		gc.SetFillColor(victim.fillColor)
+		gc.DrawCircle(mp.X, mp.Y, victim.r)
+		gc.FillStroke()
+	}
 
 	if c.isSelected {
 		b := c.Bounds()

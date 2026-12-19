@@ -180,6 +180,11 @@ func Intersects(sp, sq, rp, rq Vector) bool {
 
 //----------------------------------------------------------------------------
 
+// Damit wird eine 4x4-Matrix realisiert, wie sie bspw. in 3D-Welten zum
+// Einsatz kommt, wenn mit homogenen Koordinaten (so z.B. fuer die Trans-
+// lation) gearbeitet wird. Die 4. Zeile ist dabei IMMER [0 0 0 1] und
+// wird daher nicht abgespeichert. Von daher sollten diese Objekte nur
+// bei 3D-Berechnungen verwendet werden und nicht als allgemeine Matrizen.
 type Matrix [12]float64
 
 func Identity() Matrix {

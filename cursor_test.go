@@ -9,6 +9,6 @@ func TestOpenCursor(t *testing.T) {
 	if cursor.img == nil {
 		t.Error("Couldn't open cursor")
 	} else {
-		t.Log("Cursor open")
+		t.Logf("Cursor open: %v", cursor)
 	}
 }

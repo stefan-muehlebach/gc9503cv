@@ -606,6 +606,51 @@ var (
 			},
 		},
 	}
+	// Spezial-Objekt, um die Triangulation von nicht-konvexen Flaechen
+	// zu testen.
+
+	m = 0.3
+	n = 0.5
+	o = 0.3
+
+	NewTestBody = ObjectData{
+		Points: []Vector{
+			Vector{-1, -1, -1}, // 0
+			Vector{+1, -1, -1},
+			Vector{+1, +1, -1},
+			Vector{-1, +1, -1},
+
+			Vector{-m, -1, -m}, // 4
+			Vector{+1, -1, -m},
+			Vector{+1, +m, -m},
+			Vector{+m, +m, -m},
+			Vector{+m, +1, -m},
+			Vector{-m, +1, -m},
+
+			Vector{-1, -1, +1}, // 10
+			Vector{-n, -1, +1},
+			Vector{-n, +1, +1},
+			Vector{-1, +1, +1},
+
+			Vector{+n, +n, +1}, // 14
+			Vector{+1, +n, +1},
+			Vector{+1, +1, +1},
+			Vector{+n, +1, +1},
+		},
+		SimpleFaces: [][]int{
+			{0, 3, 2, 1},
+			{0, 10, 13, 3},
+			{10, 11, 12, 13},
+			{14, 15, 16, 17},
+			{9, 12, 11, 4},
+			{7, 14, 17, 8},
+			{6, 15, 14, 7},
+			{3, 13, 12, 9, 8, 17, 16, 2},
+			{2, 16, 15, 6, 5, 1},
+			{1, 5, 4, 11, 10, 0},
+			{4, 5, 6, 7, 8, 9},
+		},
+	}
 
 	HiddenFaces = ObjectData{
 		Points: []Vector{

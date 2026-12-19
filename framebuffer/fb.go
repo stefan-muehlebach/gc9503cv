@@ -26,11 +26,22 @@ import (
 	"syscall"
 )
 
+type ScreenType uint32
+
+const (
+	FB_TYPE_PACKED_PIXELS ScreenType = iota
+	FB_TYPE_PLANES
+	FB_TYPE_INTERLEAVED_PLANES
+	FB_TYPE_TEXT
+	FB_TYPE_VGA_PLANES
+	FB_TYPE_FOURCC
+)
+
 // Device represents the frame buffer. It implements the draw.Image interface.
 type Device struct {
-	Rect     image.Rectangle
-	Stride      int
-	Pix     []byte
+	Rect       image.Rectangle
+	Stride     int
+	Pix        []byte
 	file       *os.File
 	colorModel color.Model
 }
@@ -52,7 +63,7 @@ func Open(device string) (*Device, error) {
 	fixInfo := C.getFixScreenInfo(C.int(file.Fd()))
 	varInfo := C.getVarScreenInfo(C.int(file.Fd()))
 
-	Pix, err := syscall.Mmap(
+	pix, err := syscall.Mmap(
 		int(file.Fd()),
 		0, int(varInfo.xres*varInfo.yres*varInfo.bits_per_pixel/8),
 		syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED,
@@ -74,11 +85,11 @@ func Open(device string) (*Device, error) {
 	}
 
 	return &Device{
-		image.Rect(0, 0, int(varInfo.xres), int(varInfo.yres)),
-		int(fixInfo.line_length),
-		Pix,
-		file,
-		colorModel,
+		Rect:       image.Rect(0, 0, int(varInfo.xres), int(varInfo.yres)),
+		Stride:     int(fixInfo.line_length),
+		Pix:        pix,
+		file:       file,
+		colorModel: colorModel,
 	}, nil
 }
 

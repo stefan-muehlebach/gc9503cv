@@ -11,6 +11,7 @@ import (
 	"periph.io/x/host/v3"
 
 	"github.com/stefan-muehlebach/gc9503cv/geom"
+	"github.com/stefan-muehlebach/gg"
 )
 
 //----------------------------------------------------------------------------
@@ -47,8 +48,10 @@ func main() {
 	var timeout time.Duration
 	var rotate geom.RotationType
 	var numObjs int
-	var initOnly, noInit bool
+	var doInit bool
 	var direct bool
+	var doLoop bool
+	var frameFile string
 	var win Window
 	var winInfo string
 	var sigChan chan os.Signal
@@ -57,13 +60,14 @@ func main() {
 		winInfo += fmt.Sprintf("\n%d - %s", i, txt)
 	}
 
-	flag.BoolVar(&direct, "direct", false, "Write direct to Framebuffer.")
-	flag.BoolVar(&GlobDebug, "debug", false, "Turn debug messages on.")
-	flag.BoolVar(&initOnly, "init", false, "Just initialize the Screen and exit.")
-	flag.BoolVar(&noInit, "noinit", false, "No initialize before drawing.")
-	flag.IntVar(&numObjs, "numObjs", 0, "Number of objects.")
-	flag.IntVar(&progIdx, "prog", 0, "Index of program to play."+winInfo)
-	flag.Var(&rotate, "rotate", "Rotation of the screen.")
+	flag.BoolVar(&doLoop, "loop", false, "Play animations in a loop")
+	flag.BoolVar(&GlobDebug, "debug", false, "Turn debug messages on")
+	flag.BoolVar(&direct, "direct", false, "Write direct to Framebuffer")
+	flag.BoolVar(&doInit, "init", false, "Send init sequence to Screen")
+	flag.IntVar(&numObjs, "objs", 0, "Number of objects")
+	flag.StringVar(&frameFile, "frame", "", "Take static frame from this file")
+	flag.IntVar(&progIdx, "prog", -1, "Index of program to play"+winInfo)
+	flag.Var(&rotate, "rotate", "Rotation of the screen")
 	flag.DurationVar(&timeout, "timeout", 10*time.Second,
 		"Duration of program.")
 	flag.Parse()
@@ -76,10 +80,10 @@ func main() {
 	}
 
 	disp = Open(rotate)
-	if !noInit {
+	if doInit {
 		disp.Init(true)
 	}
-	if initOnly {
+	if progIdx < 0 {
 		disp.Close()
 		return
 	}
@@ -100,56 +104,72 @@ func main() {
 	go func() {
 		<-sigChan
 		app.Stop()
+		doLoop = false
 	}()
 
 	app = NewApplication(disp)
 
-	switch progIdx {
-	case 0:
-		win = NewStripeWindow(drawBounds, colorList)
-	case 1:
-		win = NewPolygonWindow(drawBounds, numObjs)
-	case 2:
-		win = NewCircleWindow(drawBounds, 0)
-	case 3:
-		win = NewPolyhedronWindow(drawBounds)
-	case 4:
-		win = NewGoColorWindow(drawBounds)
-	case 5:
-		win = NewFontsWindow(drawBounds)
-	case 6:
-		win = NewShuffleWindow(drawBounds)
-	case 7:
-		win = NewAdaGUIWindow(drawBounds)
-	case 8:
-		win = NewPainterWindow(drawBounds)
-	case 9:
-		win = NewSpriteWindow(drawBounds)
-	case 10:
-		win = NewImageWindow(drawBounds)
-	default:
-		log.Fatalf("No program with index %d found!", progIdx)
+	if frameFile != "" {
+		frameImg, err := gg.LoadPNG(frameFile)
+		if err != nil {
+			log.Fatalf("Couldn't load frame: %v", err)
+		}
+		app.SetFrame(frameImg)
 	}
-	app.SetWindow(win)
 
-	time.AfterFunc(timeout, app.Stop)
-	log.Printf("Playing program no %d: '%s'", progIdx, windowList[progIdx])
-	app.Run()
+	for {
+		switch progIdx {
+		case 0:
+			win = NewStripeWindow(drawBounds, colorList)
+		case 1:
+			win = NewPolygonWindow(drawBounds)
+		case 2:
+			win = NewCircleWindow(drawBounds)
+		case 3:
+			win = NewPolyhedronWindow(drawBounds)
+		case 4:
+			win = NewGoColorWindow(drawBounds)
+		case 5:
+			win = NewFontsWindow(drawBounds)
+		case 6:
+			win = NewShuffleWindow(drawBounds)
+		case 7:
+			win = NewAdaGUIWindow(drawBounds)
+		case 8:
+			win = NewPainterWindow(drawBounds)
+		case 9:
+			win = NewSpriteWindow(drawBounds)
+		case 10:
+			win = NewImageWindow(drawBounds)
+		default:
+			log.Fatalf("No program with index %d found!", progIdx)
+		}
 
-	log.Printf("----------------------------------------------------")
-	log.Printf("Timing statistics:")
-	for i := range app.Timer.NumLaps {
-		name := app.Timer.LapName(i + 1)
-		aver := app.Timer.Avg(i + 1)
-		mini := app.Timer.Min(i + 1)
-		maxi := app.Timer.Max(i + 1)
-		log.Printf("- %-10s: %v  (%v .. %v)", name, aver, mini, maxi)
+		log.Printf("Playing program no %d: '%s'", progIdx, windowList[progIdx])
+		time.AfterFunc(timeout, app.Stop)
+		app.SetWindow(win)
+		app.Run()
+
+		log.Printf("----------------------------------------------------")
+		log.Printf("Timing statistics:")
+		for i := range app.Timer.NumLaps {
+			name := app.Timer.LapName(i + 1)
+			aver := app.Timer.Avg(i + 1)
+			mini := app.Timer.Min(i + 1)
+			maxi := app.Timer.Max(i + 1)
+			log.Printf("- %-13s: %v  (%v .. %v)", name, aver, mini, maxi)
+		}
+		name := app.Timer.LapName(0)
+		aver := app.Timer.Avg(0)
+		mini := app.Timer.Min(0)
+		maxi := app.Timer.Max(0)
+		log.Printf("")
+		log.Printf("  %-13s: %v  (%v .. %v)", name, aver, mini, maxi)
+		log.Printf("----------------------------------------------------")
+
+		if !doLoop {
+			break
+		}
+		progIdx = (progIdx + 1) % len(windowList)
 	}
-	name := app.Timer.LapName(0)
-	aver := app.Timer.Avg(0)
-	mini := app.Timer.Min(0)
-	maxi := app.Timer.Max(0)
-	log.Printf("")
-	log.Printf("  %-10s: %v  (%v .. %v)", name, aver, mini, maxi)
-	log.Printf("----------------------------------------------------")
 }

@@ -1,0 +1,264 @@
+/dts-v1/;
+
+/ {
+	compatible = "brcm,bcm2835";
+
+	fragment@0 {
+		target-path = "/";
+
+		__overlay__ {
+
+			spi {
+				compatible = "spi-gpio";
+				#address-cells = <0x01>;
+				#size-cells = <0x00>;
+				pinctrl-0 = <0x01>;
+				pinctrl-names = "default";
+				sck-gpios = <0xffffffff 0x0b 0x00>;
+				mosi-gpios = <0xffffffff 0x0a 0x00>;
+				cs-gpios = <0xffffffff 0x12 0x01>;
+				num-chipselects = <0x01>;
+
+				display@0 {
+					compatible = "pimoroni,hyperpixel2round";
+					reg = <0x00>;
+					spi-max-frequency = <0x186a0>;
+					rotation = <0x00>;
+					phandle = <0x04>;
+
+					port {
+
+						endpoint {
+							remote-endpoint = <0x02>;
+							phandle = <0x03>;
+						};
+					};
+				};
+			};
+		};
+	};
+
+	fragment@1 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+			status = "okay";
+			pinctrl-names = "default";
+			pinctrl-0 = <0xffffffff>;
+
+			port {
+
+				endpoint {
+					remote-endpoint = <0x03>;
+					phandle = <0x02>;
+				};
+			};
+		};
+	};
+
+	fragment@2 {
+		target = <0xffffffff>;
+
+		__overlay__ {
+
+			hyperpixel4_spi_pins {
+				brcm,pins = <0x1b 0x12 0x1a>;
+				brcm,pull = <0x02 0x02 0x00>;
+				brcm,function = <0x00>;
+				phandle = <0x01>;
+			};
+		};
+	};
+
+	fragment@3 {
+		target-path = "/";
+
+		__overlay__ {
+
+			i2c@0 {
+				compatible = "i2c-gpio";
+				status = "disabled";
+				gpios = <0xffffffff 0x0a 0x00 0xffffffff 0x0b 0x00>;
+				i2c-gpio,delay-us = <0x04>;
+				#address-cells = <0x01>;
+				#size-cells = <0x00>;
+				phandle = <0x09>;
+
+				edt-ft5x06@15 {
+					#address-cells = <0x01>;
+					#size-cells = <0x00>;
+					compatible = "edt,edt-ft5406";
+					reg = <0x15>;
+					interrupt-parent = <0xffffffff>;
+					interrupts = <0x1b 0x02>;
+					touchscreen-size-x = <0xf0>;
+					touchscreen-size-y = <0xf0>;
+					phandle = <0x08>;
+				};
+			};
+		};
+	};
+
+	fragment@4 {
+		target = <0x04>;
+
+		__overlay__ {
+			backlight = <0x05>;
+		};
+	};
+
+	fragment@5 {
+		target-path = "/";
+
+		__overlay__ {
+
+			backlight {
+				compatible = "gpio-backlight";
+				gpios = <0xffffffff 0x13 0x00>;
+				phandle = <0x05>;
+			};
+		};
+	};
+
+	fragment@6 {
+		target = <0x04>;
+
+		__dormant__ {
+			backlight = <0x06>;
+		};
+	};
+
+	fragment@7 {
+		target-path = "/";
+
+		__dormant__ {
+
+			backlight_pwm {
+				compatible = "pwm-backlight";
+				pwms = <0xffffffff 0x01 0x30d40 0x00>;
+				brightness-levels = <0x00 0xff>;
+				num-interpolated-steps = <0xff>;
+				default-brightness-level = <0x01>;
+				phandle = <0x06>;
+			};
+		};
+	};
+
+	fragment@8 {
+		target = <0xffffffff>;
+
+		__dormant__ {
+			pinctrl-names = "default";
+			pinctrl-0 = <0x07>;
+			assigned-clock-rates = <0xf4240>;
+			status = "okay";
+		};
+	};
+
+	fragment@9 {
+		target = <0xffffffff>;
+
+		__dormant__ {
+
+			pwm_pins {
+				brcm,pins = <0x13>;
+				brcm,function = <0x02>;
+				phandle = <0x07>;
+			};
+		};
+	};
+
+	__overrides__ {
+		disable-touch = [00 00 00 00 2d 33 00];
+		touchscreen-inverted-x = "", "", "", "\btouchscreen-inverted-x?";
+		touchscreen-inverted-y = "", "", "", "\btouchscreen-inverted-y!";
+		touchscreen-swapped-x-y = "", "", "", "\btouchscreen-swapped-x-y!";
+		rotate = [00 00 00 04 72 6f 74 61 74 69 6f 6e 3a 30 00];
+		backlight-pwm = "", "", "", "", "-4-5+6+7+8+9";
+	};
+
+	__symbols__ {
+		panel = "/fragment@0/__overlay__/spi/display@0";
+		panel_in = "/fragment@0/__overlay__/spi/display@0/port/endpoint";
+		dpi_out = "/fragment@1/__overlay__/port/endpoint";
+		spi_pins = "/fragment@2/__overlay__/hyperpixel4_spi_pins";
+		i2c_gpio = "/fragment@3/__overlay__/i2c@0";
+		polytouch = "/fragment@3/__overlay__/i2c@0/edt-ft5x06@15";
+		backlight = "/fragment@5/__overlay__/backlight";
+		backlight_pwm = "/fragment@7/__dormant__/backlight_pwm";
+		pwm_pins = "/fragment@9/__dormant__/pwm_pins";
+	};
+
+	__fixups__ {
+		gpio = "/fragment@0/__overlay__/spi:sck-gpios:0", "/fragment@0/__overlay__/spi:mosi-gpios:0", "/fragment@0/__overlay__/spi:cs-gpios:0", "/fragment@2:target:0", "/fragment@3/__overlay__/i2c@0:gpios:0", "/fragment@3/__overlay__/i2c@0:gpios:12", "/fragment@3/__overlay__/i2c@0/edt-ft5x06@15:interrupt-parent:0", "/fragment@5/__overlay__/backlight:gpios:0", "/fragment@9:target:0";
+		dpi = "/fragment@1:target:0";
+		dpi_18bit_cpadhi_gpio0 = "/fragment@1/__overlay__:pinctrl-0:0";
+		pwm = "/fragment@7/__dormant__/backlight_pwm:pwms:0", "/fragment@8:target:0";
+	};
+
+	__local_fixups__ {
+
+		fragment@0 {
+
+			__overlay__ {
+
+				spi {
+					pinctrl-0 = <0x00>;
+
+					display@0 {
+
+						port {
+
+							endpoint {
+								remote-endpoint = <0x00>;
+							};
+						};
+					};
+				};
+			};
+		};
+
+		fragment@1 {
+
+			__overlay__ {
+
+				port {
+
+					endpoint {
+						remote-endpoint = <0x00>;
+					};
+				};
+			};
+		};
+
+		fragment@4 {
+			target = <0x00>;
+
+			__overlay__ {
+				backlight = <0x00>;
+			};
+		};
+
+		fragment@6 {
+			target = <0x00>;
+
+			__dormant__ {
+				backlight = <0x00>;
+			};
+		};
+
+		fragment@8 {
+
+			__dormant__ {
+				pinctrl-0 = <0x00>;
+			};
+		};
+
+		__overrides__ {
+			touchscreen-inverted-x = <0x00>;
+			touchscreen-inverted-y = <0x00>;
+			touchscreen-swapped-x-y = <0x00>;
+			rotate = <0x00>;
+		};
+	};
+};

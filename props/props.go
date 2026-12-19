@@ -37,7 +37,7 @@ const (
 	PushedBarColor
 	BackgroundColor
 	MenuBackgroundColor
-	NumColorProperties
+	numColorProperties
 )
 
 var (
@@ -113,7 +113,7 @@ const (
 	BoldItalicFont
 	MonoFont
 	MonoBoldFont
-	NumFontProperties
+	numFontProperties
 )
 
 var (
@@ -172,7 +172,7 @@ const (
 	BarSize
 	CtrlSize
 	FieldSize
-	NumSizeProperties
+	numSizeProperties
 )
 
 var (

@@ -17,14 +17,21 @@ var (
 		"00_Fish.png",
 		"01_Flowers.png",
 		"02_Reef.png",
-		"03_Space.png",
 		"04_Hoehenweg.png",
-		"05_SeeuferA.png",
-		"06_SeeuferB.png",
+		"05_Wimmelbild.png",
+		"06_ColorSplash.png",
+		"06_Colornova.png",
+		"07_SeeuferA.png",
+		"08_SeeuferB.png",
 		"12_TwoWord.png",
-		"14_GoRegular.png",
+		"13_TwoWordEmpty.png",
 	}
 	ImageShowDuration = 3 * time.Second
+	ImageFadeDuration = 3 * time.Second
+
+	Idle byte = 0
+	Show byte = 1
+	Fade byte = 2
 )
 
 //----------------------------------------------------------------------------
@@ -35,6 +42,7 @@ type ImageWin struct {
 	images          []image.Image
 	curIdx, nextIdx int
 	t0              time.Time
+	state           byte
 }
 
 func NewImageWindow(bounds geom.Rectangle[int]) *ImageWin {
@@ -61,12 +69,27 @@ func (a *ImageWin) Init() {
 	a.curIdx = -1
 	a.nextIdx = 0
 	a.t0 = time.Now()
+	a.state = Show
 }
 
 func (a *ImageWin) Update(t time.Time) {
-	if time.Since(a.t0) > ImageShowDuration {
-		a.nextIdx = (a.nextIdx + 1) % len(a.images)
-		a.t0 = time.Now()
+	switch a.state {
+	case Idle:
+
+	case Show:
+		if time.Since(a.t0) > ImageShowDuration {
+			a.nextIdx = (a.nextIdx + 1) % len(a.images)
+			a.t0 = time.Now()
+			a.state = Fade
+		}
+	case Fade:
+		if a.nextIdx+1 < len(a.images) {
+			a.nextIdx++
+			a.t0 = time.Now()
+			a.state = Show
+		} else {
+			a.state = Idle
+		}
 	}
 }
 

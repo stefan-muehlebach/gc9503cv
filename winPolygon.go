@@ -18,16 +18,12 @@ type PolygonWin struct {
 	canvas *Group
 }
 
-func NewPolygonWindow(bounds geom.Rectangle[int],
-	numObjs int) *PolygonWin {
+func NewPolygonWindow(bounds geom.Rectangle[int]) *PolygonWin {
 	numEdges := 3
 	a := &PolygonWin{}
 
 	a.bounds = bounds
 	a.gc = gg.NewContext(bounds.Dx(), bounds.Dy())
-	if numObjs <= 0 {
-		numObjs = defNumPolygons
-	}
 
 	root := NewGroup()
 	root.Layout = NewPadLayout(5)
@@ -37,7 +33,7 @@ func NewPolygonWindow(bounds geom.Rectangle[int],
 	a.canvas.Layout = &NullLayout{}
 	root.Add(a.canvas)
 
-	for i := 0; i < numObjs; i++ {
+	for i := 0; i < defNumPolygons; i++ {
 		a.canvas.Add(NewPolygon(numEdges, a.canvas.Rect()))
 	}
 	a.Root = root
@@ -84,7 +80,7 @@ func NewPolygon(edges int, rect Rectangle) *Polygon {
 			rand.Float64()*5.0 - 2.5,
 		}
 	}
-	p.fillColor = colors.RandGroupColor(colors.Purples).Alpha(0.5)
+	p.fillColor = colors.RandGroupColor(colors.Greens).Alpha(0.5)
 	return p
 }
 

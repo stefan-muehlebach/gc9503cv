@@ -2,7 +2,6 @@ package main
 
 import (
 	"image"
-	"log"
 	"math"
 
 	"github.com/stefan-muehlebach/gc9503cv/binding"
@@ -360,7 +359,7 @@ func NewSlider(len float64, orient Orientation) *Slider {
 	s.InitProp("Slider")
 	s.orient = orient
 	//d := s.BarSize() / 2.0
-	log.Printf("w,h: %f,%f", s.Width(), s.Height())
+	//log.Printf("w,h: %f,%f", s.Width(), s.Height())
 	if s.orient == Horizontal {
 		s.SetMinSize(Point{len, s.Height()})
 	} else {

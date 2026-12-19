@@ -5,6 +5,7 @@ package main
 import (
 	"image"
 	"image/draw"
+	"log"
 	"math"
 	"sync"
 	"time"
@@ -130,7 +131,7 @@ func (n *nodeEmbed) Draw(gc *gg.Context) {
 type Window interface {
 	Bounds() image.Rectangle
 	Image() *image.RGBA
-	SetMouse(mouse *Mouse)
+	SetEventSource(eventSrc *EventSource)
 	Run()
 	Stop()
 	Init()
@@ -144,7 +145,7 @@ type windowEmbed struct {
 	gc         *gg.Context
 	bounds     geom.Rectangle[int]
 	isRunning  bool
-	mouse      *Mouse
+	eventSrc   *EventSource
 	Root       Container
 	ActiveNode Node
 }
@@ -157,24 +158,26 @@ func (a *windowEmbed) Image() *image.RGBA {
 	return a.gc.Image().(*image.RGBA)
 }
 
-func (w *windowEmbed) SetMouse(mouse *Mouse) {
-	w.mouse = mouse
+func (w *windowEmbed) SetEventSource(eventSrc *EventSource) {
+	w.eventSrc = eventSrc
 }
 
 func (w *windowEmbed) Run() {
 	var node Node
 
 	w.isRunning = true
-	for ev := range w.mouse.EventQ {
+	for ev := range w.eventSrc.EventQ {
 		if !w.isRunning {
 			break
 		}
 		if w.Root == nil {
 			continue
 		}
+		// Kann auf jeden fall aufgerufen werden - in bestimmten
+		// Situationen fangen wir aber damit nichts an.
 		node, ev.Pos = w.Root.FindTarget(ev.Pos)
 		switch ev.Type {
-		case MoveEvent, DragEvent:
+		case MoveEvent:
 			if w.ActiveNode != node {
 				if w.ActiveNode != nil {
 					evNew := ev
@@ -191,13 +194,19 @@ func (w *windowEmbed) Run() {
 			if w.ActiveNode != nil {
 				w.ActiveNode.OnInputEvent(ev)
 			}
-
+		case DragEvent, ReleaseEvent:
+			if w.ActiveNode != nil {
+				w.ActiveNode.OnInputEvent(ev)
+			}
+		case QuitEvent:
+			break
 		default:
 			if node != nil {
 				node.OnInputEvent(ev)
 			}
 		}
 	}
+	log.Printf("Run() of a window is terminating")
 }
 
 func (w *windowEmbed) Stop() {
@@ -217,7 +226,7 @@ func (w *windowEmbed) Refresh() {
 
 var (
 	GlobDebug       bool          = false
-	GlobRefreshRate time.Duration = 40 * time.Millisecond
+	GlobRefreshRate time.Duration = 30 * time.Millisecond
 )
 
 type Application struct {
@@ -227,13 +236,14 @@ type Application struct {
 	mainImg   *image.RGBA
 	pixBuf    *iliimg.ILIImage
 	mouse     *Mouse
+	eventSrc  *EventSource
 	isRunning bool
+	frame     image.Image
 	wg        sync.WaitGroup
 }
 
 func NewApplication(disp *GC9503CV) *Application {
 	a := &Application{}
-
 	a.disp = disp
 	a.Timer = NewStopwatch("Rendering Pipeline")
 	a.Timer.SetLapNames(
@@ -246,37 +256,61 @@ func NewApplication(disp *GC9503CV) *Application {
 	a.mainImg = image.NewRGBA(disp.DrawBounds().ToInt())
 	a.pixBuf = iliimg.NewILIImage(disp.DispBounds().ToInt())
 	a.pixBuf.SetLSBFirst()
-	a.mouse = OpenMouse()
-	a.mouse.SetPosRange(disp.DrawRect())
-	//a.mouse.SetWheelRange(0, 0, 100)
-	a.mouse.SetCursor(LeftPtrCursor)
+
+	a.mouse = NewMouse(LeftPtrCursor)
+
+	a.eventSrc = OpenEventSource()
+	a.eventSrc.Mouse = a.mouse
+	a.eventSrc.SetPosRange(disp.DrawRect())
+
+	//log.Printf("disp.DrawRect(): %v", disp.DrawRect())
+	//log.Printf("a.mouse.Pos     : %v", a.mouse.Pos)
+	//log.Printf("a.mouse.Bounds(): %v", a.mouse.Bounds())
 
 	return a
 }
 
 func (a *Application) SetWindow(win Window) {
 	a.win = win
-	a.win.SetMouse(a.mouse)
+	a.win.SetEventSource(a.eventSrc)
 }
 
 func (a *Application) Window() Window {
 	return a.win
 }
 
+func (a *Application) SetFrame(img image.Image) {
+	if img.Bounds().Size() != a.mainImg.Rect.Size() {
+		log.Fatalf("Frame must have the same size as the display (%v vs. %v)",
+			img.Bounds().Size(), a.mainImg.Rect)
+	}
+	a.frame = img
+}
+
 func (a *Application) Run() {
+	//log.Printf("app.Run(): ...")
 	a.isRunning = true
+	//log.Printf("  > a.wg.Go(a.drawThread))")
 	a.wg.Go(a.drawThread)
 	if a.win != nil {
+		//log.Printf("  > a.wg.Go(a.win.Run)")
 		a.wg.Go(a.win.Run)
 	}
-	a.mouse.Start()
+	//log.Printf("  > a.eventSrc.Start()")
+	a.eventSrc.Start()
+	//log.Printf("  > a.wg.Wait()")
 	a.wg.Wait()
+	//log.Printf("app.Run(): done!")
 }
 
 func (a *Application) Stop() {
-	a.mouse.Stop()
-	a.win.Stop()
+	//log.Printf("app.Stop(): ...")
 	a.isRunning = false
+	//log.Printf("  > a.win.Stop()")
+	a.win.Stop()
+	//log.Printf("  > a.eventSrc.Stop()")
+	a.eventSrc.Stop()
+	//log.Printf("app.Stop(): done")
 }
 
 func (a *Application) drawThread() {
@@ -298,6 +332,10 @@ func (a *Application) drawThread() {
 			image.Point{}, draw.Src)
 		draw.Draw(a.mainImg, a.mouse.Bounds().Add(a.mainImg.Rect.Min),
 			a.mouse.Image(), image.Point{}, draw.Over)
+		if a.frame != nil {
+			draw.Draw(a.mainImg, a.frame.Bounds().Add(a.mainImg.Rect.Min),
+				a.frame, image.Point{}, draw.Over)
+		}
 		a.Timer.Lap()
 
 		a.pixBuf.Convert(a.mainImg, a.disp.rot)
@@ -306,15 +344,18 @@ func (a *Application) drawThread() {
 		a.disp.Send(a.pixBuf)
 		a.Timer.Stop()
 	}
-
+	//log.Printf("drawThread is terminating")
 }
 
 //-----------------------------------------------------------------------------
 
+// Konvertiert eine Fliesskommazahl in eine Festkommazahl mit 6 Bits fuer
+// die Nachkommastellen.
 func flt2fix(x float64) fixed.Int26_6 {
 	return fixed.Int26_6(math.Round(x * 64))
 }
 
+// Konvertiert eine Festkommazahl in das Fliesskommaformat.
 func fix2flt(x fixed.Int26_6) float64 {
 	const shift, mask = 6, 1<<6 - 1
 	if x >= 0 {

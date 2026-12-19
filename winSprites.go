@@ -31,7 +31,7 @@ type SpriteWin struct {
 }
 
 const (
-	F = 2
+	F = 1
 )
 
 func Pt(x, y int) image.Point {
@@ -49,6 +49,8 @@ var (
 		{File: "images/F%1d_Fire.png"},
 		{File: "images/F%1d_Glint.png"},
 		{File: "images/F%1d_Sky.png"},
+		{File: "images/F%1d_Coins.png"},
+		{File: "images/F%1d_OnOffBlocks.png"},
 	}
 )
 
@@ -66,9 +68,22 @@ func InitBackground(scr *Group) {
 	// Several background sprites
 	stoneSeq := NewImageSeq(Imgs[1].Img.(*image.NRGBA), Pt(2, 21),
 		Pt(16, 16), image.Pt(8, 6), Pt(1, 1), Pt(0, 0))
-	stoneL := NewFixedSprite(stoneSeq, 24)
-	stoneM := NewFixedSprite(stoneSeq, 25)
-	stoneR := NewFixedSprite(stoneSeq, 26)
+	stoneTL := NewFixedSprite(stoneSeq, 0)
+	stoneT := NewFixedSprite(stoneSeq, 1)
+	stoneTR := NewFixedSprite(stoneSeq, 2)
+	stoneL := NewFixedSprite(stoneSeq, 8)
+	stoneC := NewFixedSprite(stoneSeq, 9)
+	stoneR := NewFixedSprite(stoneSeq, 10)
+	//stoneBL := NewFixedSprite(stoneSeq, 16)
+	//stoneB := NewFixedSprite(stoneSeq, 17)
+	//stoneBR := NewFixedSprite(stoneSeq, 18)
+
+	brickSeq := NewImageSeq(Imgs[1].Img.(*image.NRGBA), Pt(2, 134),
+		Pt(16, 16), image.Pt(8, 6), Pt(1, 1), Pt(0, 0))
+	brickL := NewFixedSprite(brickSeq, 24)
+	brickM := NewFixedSprite(brickSeq, 25)
+	brickR := NewFixedSprite(brickSeq, 26)
+	//brickC := NewFixedSprite(brickSeq, 27)
 
 	// Sprites for the plants and so
 	bushSeq := NewImageSeq(Imgs[2].Img.(*image.NRGBA), Pt(229, 66),
@@ -90,60 +105,114 @@ func InitBackground(scr *Group) {
 	pipeL := NewFixedSprite(pipeSeq, 7)
 	pipeR := NewFixedSprite(pipeSeq, 8)
 
-	Up := geom.Pt[float64](Pt(0, -16))
+	skySeq := NewImageSeq(Imgs[5].Img.(*image.NRGBA), Pt(1, 10),
+		Pt(16, 32), image.Pt(3, 1), Pt(1, 0), Pt(0, 0))
+	cloudL := NewFixedSprite(skySeq, 0)
+	cloudM := NewFixedSprite(skySeq, 1)
+	cloudR := NewFixedSprite(skySeq, 2)
+
+	glintSeq := NewImageSeq(Imgs[4].Img.(*image.NRGBA), Pt(1, 10),
+		Pt(16, 16), image.Pt(8, 1), Pt(1, 0), Pt(0, 0))
+	box := NewSprite(glintSeq)
+	box.Divider = 16
+
+	flagSeq := NewImageSeq(Imgs[2].Img.(*image.NRGBA), Pt(106, 21),
+		Pt(16, 16), image.Pt(8, 2), Pt(1, 1), Pt(0, 0))
+	flag := NewSprite(flagSeq)
+	flag.Divider = 3
+
+	/*
+		coinSeq := NewImageSeq(Imgs[6].Img.(*image.NRGBA), Pt(1, 10),
+			Pt(32, 32), image.Pt(8, 1), Pt(1, 0), Pt(16, 16))
+		coinSpr := NewSprite(coinSeq)
+		coinSpr.Divider = 2
+		coinObj := NewObject2(coinSpr, Point{180, 180})
+	*/
+
 	Right := geom.Pt[float64](Pt(16, 0))
+	Down := geom.Pt[float64](Pt(0, 16))
 
-	p := Point{50, 200}
-	for i := range 20 {
-		var obj *Object
+	world := [][]*Sprite{
+		{},
+		{nil, nil, nil, nil, nil, nil, nil, nil, cloudL, cloudM, cloudR},
+		{nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, cloudL, cloudM, cloudM, cloudM, cloudR},
+		{},
+		{nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, box}, // layer mit einer box
+		{},
+		{},
+		{},
+		{nil, nil, nil, nil, nil, box, nil, nil, nil, brickL, box, brickM, box, brickR}, // layer mit boxen
+		{nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, pipeTL, pipeTR},
+		{nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, pipeTL, pipeTR, nil, nil, nil, nil, pipeL, pipeR, nil, flag},
+		{nil, bushL, bushM, bushM, bushM, bushR, nil, grassL, grassM, grassR, nil, nil, nil, bushL, bushM, bushR, nil, nil, pipeL, pipeR, nil, nil, nil, nil, pipeL, pipeR},
+		{stoneTL, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneT, stoneTR},
+		{stoneL, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneC, stoneR},
+	}
 
-		pt := p.Add(Right.Mul(float64(i)))
-		switch i {
-		case 0:
-			obj = NewObject2(stoneL, pt)
-		case 19:
-			obj = NewObject2(stoneR, pt)
-		default:
-			obj = NewObject2(stoneM, pt)
-		}
-		scr.Add(obj)
-
-		switch i {
-		case 2:
-			pt1 := pt.Add(Up)
-			green := NewObject2(grassL, pt1)
-			scr.Add(green)
-			pt1 = pt1.Add(Right)
-			green = NewObject2(grassM, pt1)
-			scr.Add(green)
-			pt1 = pt1.Add(Right)
-			green = NewObject2(grassR, pt1)
-			scr.Add(green)
-		case 6:
-			pt1 := pt.Add(Up)
-			green := NewObject2(bushL, pt1)
-			scr.Add(green)
-			pt1 = pt1.Add(Right)
-			green = NewObject2(bushM, pt1)
-			scr.Add(green)
-			pt1 = pt1.Add(Right)
-			green = NewObject2(bushR, pt1)
-			scr.Add(green)
-		case 10:
-			pt1 := pt.Add(Up.Mul(2))
-			pipe := NewObject2(pipeTL, pt1)
-			scr.Add(pipe)
-			pt1 = pt1.Add(Right)
-			pipe = NewObject2(pipeTR, pt1)
-			scr.Add(pipe)
-			pt1 = pt.Add(Up)
-			pipe = NewObject2(pipeL, pt1)
-			scr.Add(pipe)
-			pt1 = pt1.Add(Right)
-			pipe = NewObject2(pipeR, pt1)
-			scr.Add(pipe)
+	orig := Point{0, 360}.Sub(Down.Mul(float64(len(world))))
+	for i, row := range world {
+		for j, sprite := range row {
+			pt := orig.Add(Right.Mul(float64(j))).Add(Down.Mul(float64(i)))
+			if sprite == nil {
+				continue
+			}
+			obj := NewObject2(sprite, pt)
+			scr.Add(obj)
 		}
 	}
+
+	/*
+		for i := range 20 {
+			var obj *Object
+
+			pt := p.Add(Right.Mul(float64(i)))
+			switch i {
+			case 0:
+				obj = NewObject2(stoneL, pt)
+			case 19:
+				obj = NewObject2(stoneR, pt)
+			default:
+				obj = NewObject2(stoneM, pt)
+			}
+			scr.Add(obj)
+
+			switch i {
+			case 2:
+				pt1 := pt.Add(Up)
+				green := NewObject2(grassL, pt1)
+				scr.Add(green)
+				pt1 = pt1.Add(Right)
+				green = NewObject2(grassM, pt1)
+				scr.Add(green)
+				pt1 = pt1.Add(Right)
+				green = NewObject2(grassR, pt1)
+				scr.Add(green)
+			case 6:
+				pt1 := pt.Add(Up)
+				green := NewObject2(bushL, pt1)
+				scr.Add(green)
+				pt1 = pt1.Add(Right)
+				green = NewObject2(bushM, pt1)
+				scr.Add(green)
+				pt1 = pt1.Add(Right)
+				green = NewObject2(bushR, pt1)
+				scr.Add(green)
+			case 10:
+				pt1 := pt.Add(Up.Mul(2))
+				pipe := NewObject2(pipeTL, pt1)
+				scr.Add(pipe)
+				pt1 = pt1.Add(Right)
+				pipe = NewObject2(pipeTR, pt1)
+				scr.Add(pipe)
+				pt1 = pt.Add(Up)
+				pipe = NewObject2(pipeL, pt1)
+				scr.Add(pipe)
+				pt1 = pt1.Add(Right)
+				pipe = NewObject2(pipeR, pt1)
+				scr.Add(pipe)
+			}
+		}
+	*/
 }
 
 func NewSpriteWindow(bounds geom.Rectangle[int]) *SpriteWin {
@@ -207,7 +276,7 @@ func NewSpriteWindow(bounds geom.Rectangle[int]) *SpriteWin {
 	fireSwirl.Divider = 2
 
 	// Now to the objects themselve
-	mario := NewObject2(waitRight, Point{100, 100})
+	mario := NewObject2(waitRight, Point{4 * 16, 360 - 32})
 
 	a.tt.actions = []TimeTableEntry{
 		{ts: 0 * time.Second, fnc: func() {
@@ -270,6 +339,6 @@ func (a *SpriteWin) Update(t time.Time) {
 }
 
 func (a *SpriteWin) Refresh() {
-	a.gc.Clear(colors.RGBA{0, 188, 188, 0xFF})
+	a.gc.Clear(colors.RGBA{146, 144, 255, 255})
 	a.Root.Draw(a.gc)
 }

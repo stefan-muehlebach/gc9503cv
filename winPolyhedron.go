@@ -51,17 +51,19 @@ func NewPolyhedronWindow(bounds geom.Rectangle[int]) *PolyhedronWin {
 		color colors.RGBA
 	}{
 		{
-			{HollowCube, colors.DarkGreen},
-			{TestBody, colors.DarkKhaki},
+			{HollowCube, colors.DarkRed},
+			{NewTestBody, colors.DarkGreen},
 			//{HiddenFaces2, colors.DarkOrange},
 		},
-		{
-			{Tetraeder, colors.GoGopherBlue},
-			{Hexaeder, colors.GoFuchsia},
-			{Oktaeder, colors.GoTeal},
-			{Dodekaeder, colors.GoYellow},
-			{Ikosaeder, colors.GoAqua},
-		},
+		/*
+			{
+				{Tetraeder, colors.GoGopherBlue},
+				{Hexaeder, colors.GoFuchsia},
+				{Oktaeder, colors.GoTeal},
+				{Dodekaeder, colors.GoYellow},
+				{Ikosaeder, colors.GoAqua},
+			},
+		*/
 		{
 			{SwissFlag, colors.Red},
 			{SwissCross, colors.White},
@@ -76,7 +78,7 @@ func NewPolyhedronWindow(bounds geom.Rectangle[int]) *PolyhedronWin {
 		posX := Ex.Mul(-colLen/2.0 + float64(i)*objStep)
 		for j, dat := range list {
 			posY := Ey.Mul(listLen/2.0 - float64(j)*objStep)
-			obj = NewPolyhedron(dat.data, dat.color, 4.0)
+			obj = NewPolyhedron(dat.data, dat.color, 2.0)
 			obj.Scale(Vector{objScale, objScale, objScale})
 			obj.Translate(posX.Add(posY))
 			obj.DrawStyle = drawStyle
@@ -155,7 +157,7 @@ func (a *PolyhedronWin) Update(t time.Time) {
 }
 
 func (a *PolyhedronWin) Refresh() {
-	a.gc.Clear(colors.DarkSlateGrey)
+	a.gc.Clear(colors.Black)
 	slices.SortFunc(a.objList, func(a, b Object3D) int {
 		_, aMax := a.Z()
 		_, bMax := b.Z()
@@ -190,6 +192,10 @@ type Object3D interface {
 	Z() (float64, float64)
 }
 
+type Container3D interface {
+	Add(n Node3D)
+}
+
 type Node3D interface {
 	Translate(t Vector)
 	Scale(s Vector)
@@ -208,14 +214,11 @@ const (
 
 type node3DEmbed struct {
 	m Matrix
+	//m, mTrans, mRotate, mScale Matrix
 }
 
 func (n *node3DEmbed) Translate(t Vector) {
 	n.m = Translate(t).Mul(n.m)
-}
-
-func (n *node3DEmbed) Scale(s Vector) {
-	n.m = Scale(s).Mul(n.m)
 }
 
 func (n *node3DEmbed) Rotate(axis AxisType, angle float64) {
@@ -227,6 +230,10 @@ func (n *node3DEmbed) Rotate(axis AxisType, angle float64) {
 	case ZAxis:
 		n.m = RotateZ(angle).Mul(n.m)
 	}
+}
+
+func (n *node3DEmbed) Scale(s Vector) {
+	n.m = Scale(s).Mul(n.m)
 }
 
 //-----------------------------------------------------------------------
@@ -254,6 +261,9 @@ func NewPolyhedron(data ObjectData, color colors.RGBA, lineWidth float64) *Polyh
 	o.Faces = make([]*Face, len(data.TrigFaces)+len(data.SimpleFaces))
 	o.Shapes = make([]Object3D, 0)
 
+	//o.mTrans = Identity()
+	//o.mRotate = Identity()
+	//o.mScale = Identity()
 	o.m = Identity()
 	//o.Scale(Vector{size, size, size})
 	//o.Translate(pos)
@@ -557,9 +567,9 @@ func (t *Trig) Draw(gc *gg.Context) {
 	gc.ClosePath()
 	gc.FillStroke()
 
-	for _, edge := range t.Edges {
-		edge.Draw(gc)
-	}
+	//for _, edge := range t.Edges {
+	//	edge.Draw(gc)
+	//}
 }
 
 func (t *Trig) Z() (float64, float64) {

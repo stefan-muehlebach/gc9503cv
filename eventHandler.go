@@ -50,7 +50,7 @@ func (m *eventHandlerEmbed) CallEventHandler(ev InputEvent) {
 // Mit SetHandler wird die Funktion fnc als Handler fuer den Event typ
 // registriert. Eine bereits registrierte Funktion wird damit ueberschrieben.
 func (m *eventHandlerEmbed) setHandler(fnc EventHandlerFunc,
-	types ...InputEventType) {
+	types ...EventType) {
 	for _, typ := range types {
 		m.eventHandlerList[typ] = fnc
 	}

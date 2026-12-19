@@ -22,7 +22,7 @@ func main() {
 	var rotate geom.RotationType
 
 	flag.IntVar(&count, "count", 1, "number of iterations")
-	flag.IntVar(&method, "method", 1, "technology for copying, (1: Draw-Over, 2: Draw-Src, 3: Convert-Copy")
+	flag.IntVar(&method, "method", 1, "technology for copying [1,2,3]")
 	flag.Var(&rotate, "rotate", "rotation of the screen")
 	flag.Parse()
 
@@ -34,15 +34,20 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer fb.Close()
+	log.Printf("Framebuffer bounds: %v", fb.Bounds())
+
 	fh, err := os.Open(flag.Args()[0])
 	if err != nil {
 		log.Fatal(err)
 	}
+	defer fh.Close()
+
 	img, _, err := image.Decode(fh)
 	if err != nil {
 		log.Fatal(err)
 	}
-	fh.Close()
+	log.Printf("Image bounds: %v", img.Bounds())
 
 	//img := image.NewRGBA(fb.Bounds())
 	ili := iliimg.NewILIImage(fb.Bounds())
@@ -56,15 +61,18 @@ func main() {
 		switch method {
 		case 1:
 			watch.Start()
-			draw.Draw(fb, imgBounds, img, image.Point{0, 0}, draw.Over)
+			draw.Over.Draw(fb, imgBounds, img, image.Point{0, 0})
 			watch.Stop()
 		case 2:
 			watch.Start()
-			draw.Draw(fb, imgBounds, img, image.Point{0, 0}, draw.Src)
+			draw.Src.Draw(fb, imgBounds, img, image.Point{0, 0})
 			watch.Stop()
 		case 3:
 			watch.Start()
-			ili.Convert(img.(*image.NRGBA), rotate)
+			ili.Convert(img.(*image.RGBA), rotate)
+			if fb.Bounds() != ili.Bounds() {
+				log.Fatalf("Framebuffer and image to be shown must have the same size")
+			}
 			copy(fb.Pix, ili.Pix)
 			watch.Stop()
 		default:

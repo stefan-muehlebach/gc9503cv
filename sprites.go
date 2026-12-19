@@ -20,6 +20,13 @@ type ImageSeq struct {
 	//AutoReverse bool
 }
 
+// Erzeugt eine neue Bild-Sequenz basierend auf einem bereits geladenen
+// Image. Die Parameter haben folgende Bedeutung:
+// start    : Koordinate der linken oberen Ecke des ersten Bildes
+// size     : Groesse (in Pixel) der einzelnen Bilder.
+// num      : Anzahl Bilder horizontal (X) und vertikal (Y)
+// gap      : Abstand zwischen zwei Bildern horizontal (X) und vertikal (Y)
+// posOffset: Falls der Referenz-Punkt nicht links oben sein soll, kann er mit diesem Parameter verschoben werden.
 func NewImageSeq(src *image.NRGBA, start, size, num, gap,
 	posOffset image.Point) *ImageSeq {
 	s := &ImageSeq{}

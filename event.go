@@ -186,8 +186,8 @@ type EventSource struct {
 
 var (
 	devFiles = []string{
-		"/dev/input/myMouse",
-		"/dev/input/myKeyboard",
+		"/dev/input/event0",
+		"/dev/input/event1",
 	}
 )
 

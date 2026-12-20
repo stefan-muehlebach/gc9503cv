@@ -2,6 +2,7 @@ package mouse
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/stefan-muehlebach/gc9503cv/event/key"
 )
@@ -9,6 +10,7 @@ import (
 //----------------------------------------------------------------------------
 
 type Event struct {
+	Time      time.Time
 	X, Y      float64
 	Button    Button
 	Modifiers key.Modifiers

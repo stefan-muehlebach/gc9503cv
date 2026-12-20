@@ -35,6 +35,7 @@ var (
 		"Simple Painter",
 		"Sprites Demo",
 		"Slideshow",
+		"PLASMA!",
 	}
 )
 
@@ -141,6 +142,8 @@ func main() {
 			win = NewSpriteWindow(drawBounds)
 		case 10:
 			win = NewImageWindow(drawBounds)
+		case 11:
+			win = NewShaderWindow(drawBounds)
 		default:
 			log.Fatalf("No program with index %d found!", progIdx)
 		}

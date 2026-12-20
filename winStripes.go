@@ -27,7 +27,7 @@ type StripeWin struct {
 	colorList   []color.RGBA
 	stripeWidth float64
 	off, size   geom.Point[int]
-	dt          float64
+	t, dt       float64
 }
 
 func NewStripeWindow(bounds geom.Rectangle[int],
@@ -42,22 +42,22 @@ func NewStripeWindow(bounds geom.Rectangle[int],
 	a.off = bounds.Min
 	a.size = bounds.Size()
 	a.stripeWidth = float64(a.size.X) / float64(len(a.colorList))
-	a.dt = 0.0
 
 	return a
 }
 
 func (a *StripeWin) Init() {
-	a.dt = 0.0
+	a.t = 0.0
+	a.dt = 20.0
 }
 
 func (a *StripeWin) Update(t time.Time) {
-	a.dt += 20.0
+	a.t += a.dt
 }
 
 func (a *StripeWin) Refresh() {
 	for row := range a.size.Y {
-		t := (a.dt + float64(row)) / float64(a.size.Y-1)
+		t := (a.t + float64(row)) / float64(a.size.Y-1)
 		t = math.Mod(t, 2.0)
 		if t >= 1.0 {
 			t = 2.0 - t

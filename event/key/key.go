@@ -1,10 +1,16 @@
 package key
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+
+	"github.com/holoplot/go-evdev"
+)
 
 //----------------------------------------------------------------------------
 
 type Event struct {
+	Time      time.Time
 	Rune      rune
 	Code      Code
 	Modifiers Modifiers
@@ -12,6 +18,10 @@ type Event struct {
 }
 
 type Code uint32
+
+func (c Code) String() string {
+	return evdev.CodeName(evdev.EV_KEY, evdev.EvCode(c))
+}
 
 type Modifiers uint32
 

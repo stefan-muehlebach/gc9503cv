@@ -6,11 +6,16 @@ import (
 	"log"
 	"math"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/stefan-muehlebach/gc9503cv/geom"
 	"github.com/stefan-muehlebach/gg"
 	"github.com/stefan-muehlebach/gg/colors"
+)
+
+const (
+	PaletteChangePeriod = 3 * time.Second
 )
 
 type ShaderWin struct {
@@ -21,7 +26,7 @@ type ShaderWin struct {
 	palMap           map[string]colors.Palette
 	palIdx           int
 	dPix, xMin, yMax float64
-	t0               time.Time
+	t0, t1           time.Time
 	t                float64
 }
 
@@ -32,7 +37,7 @@ func NewShaderWindow(bounds geom.Rectangle[int]) *ShaderWin {
 
 	a.bounds = bounds
 	a.gc = gg.NewContext(a.bounds.Dx(), a.bounds.Dy())
-	a.img = a.Image()
+	a.img = image.NewRGBA(bounds.ToInt())
 
 	a.dPix = 2.0 / float64(max(a.bounds.Dx(), a.bounds.Dy())-1)
 	ratio := float64(a.bounds.Dx()) / float64(a.bounds.Dy())
@@ -57,19 +62,38 @@ func NewShaderWindow(bounds geom.Rectangle[int]) *ShaderWin {
 	return a
 }
 
+func (a *ShaderWin) Image() *image.RGBA {
+	return a.img
+}
+
 func (a *ShaderWin) Init() {
 	a.palIdx = 0
 	a.pal = a.palMap[a.palNames[a.palIdx]]
 	a.t0 = time.Now()
+	a.t1 = time.Now().Add(PaletteChangePeriod)
 }
 
 func (a *ShaderWin) Update(t time.Time) {
-	a.t = time.Since(a.t0).Seconds()
+	a.t = t.Sub(a.t0).Seconds()
+	if t.After(a.t1) {
+		a.palIdx = (a.palIdx + 1) % len(a.palNames)
+		a.pal = a.palMap[a.palNames[a.palIdx]]
+		a.t1 = t.Add(PaletteChangePeriod)
+	}
 }
 
 func (a *ShaderWin) Refresh() {
-	y := a.yMax
-	for row := range a.Bounds().Dy() {
+	var wg sync.WaitGroup
+
+	wg.Go(func() { a.refreshRange(0, a.Bounds().Dy()/3) })
+	wg.Go(func() { a.refreshRange(a.Bounds().Dy()/3, 2*a.Bounds().Dy()/3) })
+	wg.Go(func() { a.refreshRange(2*a.Bounds().Dy()/3, a.Bounds().Dy()) })
+	wg.Wait()
+}
+
+func (a *ShaderWin) refreshRange(minRow, maxRow int) {
+	y := a.yMax - float64(minRow)*a.dPix
+	for row := minRow; row < maxRow; row++ {
 		x := a.xMin
 		for col := range a.Bounds().Dx() {
 			val := PlasmaShaderFunc(a.t, x, y)
@@ -82,23 +106,64 @@ func (a *ShaderWin) Refresh() {
 }
 
 func PlasmaShaderFunc(t, x, y float64) float64 {
-	v1 := f1(t, x, y, 5.0)           // old param: 1.2
-	v2 := f2(t, x, y, 6.0, 2.0, 3.0) // old param: 1.6, 3.0, 1.5
-	v3 := f3(t, x, y, 5.0, 5.0)      // old param: 5.0, 5.0
-	v := (v1+v2+v3)/6.0 + 0.5
+	v1 := f1(t, x, y, 5.5)           // old param: 1.2
+	v2 := f2(t, x, y, 3.2, 6.5, 3.0) // old param: 1.6, 3.0, 1.5
+	v3 := f3(t, x, y, 6.0, 6.0)      // old param: 5.0, 5.0
+	v := (v1+v2+v3)/6.0 + 0.5        // Result must be in [0,1]
 	return v
 }
 
 func f1(t, x, y, p1 float64) float64 {
-	return math.Sin(x*p1 + t)
+	return mySin(x*p1 + t)
 }
 
 func f2(t, x, y, p1, p2, p3 float64) float64 {
-	return math.Sin(p1*(x*math.Sin(t/p2)+y*math.Cos(t/p3)) + t)
+	return mySin(p1*(x*mySin(t/p2)+y*myCos(t/p3)) + t)
 }
 
 func f3(t, x, y, p1, p2 float64) float64 {
-	cx := 0.125*x + 0.5*math.Sin(t/p1)
-	cy := 0.125*y + 0.5*math.Cos(t/p2)
-	return math.Sin(math.Sqrt(100.0*(cx*cx+cy*cy)+1.0) + t)
+	cx := 0.125*x + 0.5*mySin(t/p1)
+	cy := 0.125*y + 0.5*myCos(t/p2)
+	return mySin(math.Sqrt(100.0*(cx*cx+cy*cy)+1.0) + t)
+}
+
+const (
+	tableLen = 2048
+	fact     = 2 * math.Pi / float64(tableLen)
+)
+
+var (
+	sinTable [tableLen]float64
+	cosTable [tableLen]float64
+)
+
+func init() {
+	for i := range tableLen {
+		t := float64(i) * fact
+		sinTable[i] = math.Sin(t)
+		cosTable[i] = math.Cos(t)
+	}
+}
+
+//go:inline
+func mySin(a float64) float64 {
+	var sign float64
+
+	if a < 0.0 {
+		a = -a
+		sign = -1.0
+	} else {
+		sign = +1.0
+	}
+	i := int(a/fact) % tableLen
+	return sign * sinTable[i]
+}
+
+//go:inline
+func myCos(a float64) float64 {
+	if a < 0.0 {
+		a = -a
+	}
+	i := int(a/fact) % tableLen
+	return cosTable[i]
 }

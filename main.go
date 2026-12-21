@@ -11,7 +11,6 @@ import (
 	"periph.io/x/host/v3"
 
 	"github.com/stefan-muehlebach/gc9503cv/geom"
-	"github.com/stefan-muehlebach/gg"
 )
 
 //----------------------------------------------------------------------------
@@ -44,7 +43,7 @@ var (
 func main() {
 	var disp *GC9503CV
 	var app *Application
-	var dispBounds, drawBounds, drawRect geom.Rectangle[int]
+	var dispRect, drawRect geom.Rectangle[int]
 	var progIdx int
 	var timeout time.Duration
 	var rotate geom.RotationType
@@ -52,7 +51,7 @@ func main() {
 	var doInit bool
 	var direct bool
 	var doLoop bool
-	var frameFile string
+	//	var frameFile string
 	var win Window
 	var winInfo string
 	var sigChan chan os.Signal
@@ -66,7 +65,7 @@ func main() {
 	flag.BoolVar(&direct, "direct", false, "Write direct to Framebuffer")
 	flag.BoolVar(&doInit, "init", false, "Send init sequence to Screen")
 	flag.IntVar(&numObjs, "objs", 0, "Number of objects")
-	flag.StringVar(&frameFile, "frame", "", "Take static frame from this file")
+	//	flag.StringVar(&frameFile, "frame", "", "Take static frame from this file")
 	flag.IntVar(&progIdx, "prog", -1, "Index of program to play"+winInfo)
 	flag.Var(&rotate, "rotate", "Rotation of the screen")
 	flag.DurationVar(&timeout, "timeout", 10*time.Second,
@@ -88,14 +87,12 @@ func main() {
 		disp.Close()
 		return
 	}
-	dispBounds = disp.DispBounds()
-	drawBounds = disp.DrawBounds()
+	dispRect = disp.DispRect()
 	drawRect = disp.DrawRect()
 
 	if GlobDebug {
-		log.Printf("display bounds: %v", dispBounds)
-		log.Printf("drawing bounds: %v", drawBounds)
-		log.Printf("drawing rect  : %v", drawRect)
+		log.Printf("display rect: %v", dispRect)
+		log.Printf("drawing rect: %v", drawRect)
 	}
 
 	// log.Printf("PropsMap: %v\n", props.PropsMap)
@@ -110,40 +107,40 @@ func main() {
 
 	app = NewApplication(disp)
 
-	if frameFile != "" {
-		frameImg, err := gg.LoadPNG(frameFile)
-		if err != nil {
-			log.Fatalf("Couldn't load frame: %v", err)
-		}
-		app.SetFrame(frameImg)
-	}
+	//	if frameFile != "" {
+	//		frameImg, err := gg.LoadPNG(frameFile)
+	//		if err != nil {
+	//			log.Fatalf("Couldn't load frame: %v", err)
+	//		}
+	//		app.SetFrame(frameImg)
+	//	}
 
 	for {
 		switch progIdx {
 		case 0:
-			win = NewStripeWindow(drawBounds, colorList)
+			win = NewStripeWindow(drawRect, colorList)
 		case 1:
-			win = NewPolygonWindow(drawBounds)
+			win = NewPolygonWindow(drawRect)
 		case 2:
-			win = NewCircleWindow(drawBounds)
+			win = NewCircleWindow(drawRect)
 		case 3:
-			win = NewPolyhedronWindow(drawBounds)
+			win = NewPolyhedronWindow(drawRect)
 		case 4:
-			win = NewGoColorWindow(drawBounds)
+			win = NewGoColorWindow(drawRect)
 		case 5:
-			win = NewFontsWindow(drawBounds)
+			win = NewFontsWindow(drawRect)
 		case 6:
-			win = NewShuffleWindow(drawBounds)
+			win = NewShuffleWindow(drawRect)
 		case 7:
-			win = NewAdaGUIWindow(drawBounds)
+			win = NewAdaGUIWindow(drawRect)
 		case 8:
-			win = NewPainterWindow(drawBounds)
+			win = NewPainterWindow(drawRect)
 		case 9:
-			win = NewSpriteWindow(drawBounds)
+			win = NewSpriteWindow(drawRect)
 		case 10:
-			win = NewImageWindow(drawBounds)
+			win = NewImageWindow(drawRect)
 		case 11:
-			win = NewShaderWindow(drawBounds)
+			win = NewShaderWindow(drawRect)
 		default:
 			log.Fatalf("No program with index %d found!", progIdx)
 		}

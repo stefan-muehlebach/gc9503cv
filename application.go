@@ -13,7 +13,6 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	"github.com/stefan-muehlebach/gc9503cv/geom"
-	"github.com/stefan-muehlebach/gc9503cv/iliimg"
 	"github.com/stefan-muehlebach/gc9503cv/props"
 	"github.com/stefan-muehlebach/gg"
 	"github.com/stefan-muehlebach/gg/colors"
@@ -230,16 +229,16 @@ var (
 )
 
 type Application struct {
-	disp      *GC9503CV
-	win       Window
-	Timer     *Stopwatch
-	mainImg   *image.RGBA
-	pixBuf    *iliimg.ILIImage
+	disp    *GC9503CV
+	win     Window
+	Timer   *Stopwatch
+	mainImg *image.RGBA
+	//pixBuf    *iliimg.ILIImage
 	mouse     *Mouse
 	eventSrc  *EventSource
 	isRunning bool
-	frame     image.Image
-	wg        sync.WaitGroup
+	//frame     image.Image
+	wg sync.WaitGroup
 }
 
 func NewApplication(disp *GC9503CV) *Application {
@@ -253,9 +252,9 @@ func NewApplication(disp *GC9503CV) *Application {
 		"Convert (app)",
 		"Send    (app)",
 	)
-	a.mainImg = image.NewRGBA(disp.DrawBounds().ToInt())
-	a.pixBuf = iliimg.NewILIImage(disp.DispBounds().ToInt())
-	a.pixBuf.SetLSBFirst()
+	a.mainImg = image.NewRGBA(disp.DrawRect().ToInt())
+	//a.pixBuf = iliimg.NewILIImage(disp.DispBounds().ToInt())
+	//a.pixBuf.SetLSBFirst()
 
 	a.mouse = NewMouse(LeftPtrCursor)
 
@@ -279,13 +278,13 @@ func (a *Application) Window() Window {
 	return a.win
 }
 
-func (a *Application) SetFrame(img image.Image) {
-	if img.Bounds().Size() != a.mainImg.Rect.Size() {
-		log.Fatalf("Frame must have the same size as the display (%v vs. %v)",
-			img.Bounds().Size(), a.mainImg.Rect)
-	}
-	a.frame = img
-}
+//func (a *Application) SetFrame(img image.Image) {
+//	if img.Bounds().Size() != a.mainImg.Rect.Size() {
+//		log.Fatalf("Frame must have the same size as the display (%v vs. %v)",
+//			img.Bounds().Size(), a.mainImg.Rect)
+//	}
+//	a.frame = img
+//}
 
 func (a *Application) Run() {
 	//log.Printf("app.Run(): ...")
@@ -328,20 +327,20 @@ func (a *Application) drawThread() {
 		a.win.Refresh()
 		a.Timer.Lap()
 
-		draw.Draw(a.mainImg, a.win.Bounds(), a.win.Image(),
-			image.Point{}, draw.Src)
+		draw.Draw(a.mainImg, a.win.Bounds().Add(a.mainImg.Rect.Min),
+			a.win.Image(), image.Point{}, draw.Src)
 		draw.Draw(a.mainImg, a.mouse.Bounds().Add(a.mainImg.Rect.Min),
 			a.mouse.Image(), image.Point{}, draw.Over)
-		if a.frame != nil {
-			draw.Draw(a.mainImg, a.frame.Bounds().Add(a.mainImg.Rect.Min),
-				a.frame, image.Point{}, draw.Over)
-		}
+		//		if a.frame != nil {
+		//			draw.Draw(a.mainImg, a.frame.Bounds().Add(a.mainImg.Rect.Min),
+		//				a.frame, image.Point{}, draw.Over)
+		//		}
 		a.Timer.Lap()
 
-		a.pixBuf.Convert(a.mainImg, a.disp.rot)
-		a.Timer.Lap()
+		//a.pixBuf.Convert(a.mainImg, a.disp.rot)
+		//a.Timer.Lap()
 
-		a.disp.Send(a.pixBuf)
+		a.disp.Send(a.mainImg)
 		a.Timer.Stop()
 	}
 	//log.Printf("drawThread is terminating")

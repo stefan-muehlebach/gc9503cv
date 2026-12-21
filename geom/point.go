@@ -121,7 +121,7 @@ func (p Point[T]) ToInt() image.Point {
 // Gibt die Koordinaten des Punktes in der Form '(x; y)' zurück. Implementiert
 // das Stringer-Interface.
 func (p Point[T]) String() string {
-	return fmt.Sprintf("(%v; %v)", p.X, p.Y)
+	return fmt.Sprintf("(%v,%v)", p.X, p.Y)
 }
 
 // Damit können Punkte (resp. die Koordinaten dazu) auch über ein Textfile

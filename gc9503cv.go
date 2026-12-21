@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"log"
 	"os/exec"
 	"time"
@@ -49,35 +50,37 @@ type (
 // und zum anderen eine Verbindung zum Framebuffer, ueber welchen die
 // eigentlichen Bilddaten gesendet werden.
 type GC9503CV struct {
-	mosi, sck, cs, rst     gpio.PinIO
-	fb                     *framebuffer.Device
-	dispBounds, drawBounds geom.Rectangle[int]
-	rot                    geom.RotationType
+	mosi, sck, cs, rst gpio.PinIO
+	fb                 *framebuffer.Device
+	pixBuf             *iliimg.ILIImage
+	dispRect, drawRect geom.Rectangle[int]
+	offset             geom.Point[int]
+	rot                geom.RotationType
 }
 
 // Geoeffnet wird die Verbindung zum neuen Monitor (zusammen mit weiteren
 // Objekten) durch die Funktion Open(). Mit rot wird die gewuenschte
 // Rotation des gesamten Monitors angegeben.
 func Open(rot geom.RotationType) *GC9503CV {
-	var offset geom.Point[int]
-	var dispSize, drawSize geom.Point[int]
 	var err error
 
 	d := &GC9503CV{}
 	d.rot = rot
 
-	dispSize = geom.Point[int]{shortSide, longSide}
+	d.dispRect = geom.Rectangle[int]{Max: geom.Point[int]{shortSide, longSide}}
+	d.offset = geom.Point[int]{xOffset, yOffset}
 	switch d.rot {
 	case geom.Rot000, geom.Rot180:
-		offset = geom.Point[int]{xOffset, yOffset}
-		drawSize = geom.Point[int]{shortSide, longSide}.Sub(offset.Mul(2))
+		d.drawRect = geom.Rectangle[int]{
+			Max: geom.Point[int]{shortSide - 2*xOffset, longSide - 2*yOffset}}
 
 	case geom.Rot090, geom.Rot270:
-		offset = geom.Point[int]{yOffset, xOffset}
-		drawSize = geom.Point[int]{longSide, shortSide}.Sub(offset.Mul(2))
+		d.drawRect = geom.Rectangle[int]{
+			Max: geom.Point[int]{longSide - 2*yOffset, shortSide - 2*xOffset}}
 	}
-	d.dispBounds = geom.Rectangle[int]{Max: dispSize}
-	d.drawBounds = geom.Rectangle[int]{Min: offset, Max: offset.Add(drawSize)}
+	d.pixBuf = iliimg.NewILIImage(image.Rectangle{
+		Max: d.dispRect.Max.Sub(d.offset.Mul(2)).ToInt()})
+	d.pixBuf.SetLSBFirst()
 
 	if d.mosi = gpioreg.ByName(defMOSIPinName); d.mosi == nil {
 		log.Fatal("mosi: gpio pin not found")
@@ -103,7 +106,7 @@ func Open(rot geom.RotationType) *GC9503CV {
 	if err != nil {
 		log.Fatal("Couldn't open framebuffer")
 	}
-	if d.fb.Bounds() != d.dispBounds.ToInt() {
+	if d.fb.Bounds() != d.dispRect.ToInt() {
 		log.Fatal("Framebuffer and Display haven't the same dimensions")
 	}
 
@@ -139,22 +142,22 @@ func (d *GC9503CV) Init(hwReset bool) {
 // Mit DispBounds werden die Abmessungen des Displays (in Pixeln) als
 // Rechteck retourniert. Die Werte sind unabhaengig von einer allfaelligen
 // Rotation, da die Rotation nicht hardwareseitig durchgefuehrt werden kann.
-func (d *GC9503CV) DispBounds() geom.Rectangle[int] {
-	return d.dispBounds
+func (d *GC9503CV) DispRect() geom.Rectangle[int] {
+	return d.dispRect
 }
 
 // Mit DrawBounds wird der Zeichenbereich des Displays (in Pixeln) als
 // Rechteck retourniert. Die Koordinaten beziehen sich auf den Punkt (0,0)
 // des Displays, allfaellige Offsets sind in den Groessenabgaben enthalten.
-func (d *GC9503CV) DrawBounds() geom.Rectangle[int] {
-	return d.drawBounds
-}
+//func (d *GC9503CV) DrawBounds() geom.Rectangle[int] {
+//	return d.drawBounds
+//}
 
 // Mit DrawRect schliesslich erhaelt man ein Rechteck, welches dem Zeichen-
 // bereich entspricht, aber bei (0,0) beginnt. Fuer alle Verarbeitungen
 // mit dem Zeichenbereich sind diese Daten zu verwenden!
 func (d *GC9503CV) DrawRect() geom.Rectangle[int] {
-	return geom.Rectangle[int]{Max: d.drawBounds.Size()}
+	return d.drawRect
 }
 
 // Sendet 'cmd' als Befehl via SPI-Bus zum Display.
@@ -224,12 +227,21 @@ func (d *GC9503CV) Reset(hw bool) {
 	}
 }
 
-func (d *GC9503CV) Send(img *iliimg.ILIImage) {
-	if d.fb.Bounds() != img.Bounds() {
-		log.Fatal("By now, image and screen must have equal size")
+func (d *GC9503CV) Send(img *image.RGBA) {
+	d.pixBuf.Convert(img, d.rot)
+	for col := range d.dispRect.Dy() {
+		srcA, srcB := 2*(col*360), 2*(col*360+360)
+		dstA, dstB := 2*(col*480+60), 2*(col*480+420)
+		copy(d.fb.Pix[dstA:dstB], d.pixBuf.Pix[srcA:srcB])
 	}
-	copy(d.fb.Pix, img.Pix)
 }
+
+//func (d *GC9503CV) Send(img *iliimg.ILIImage) {
+//	if d.fb.Bounds() != img.Bounds() {
+//		log.Fatal("By now, image and screen must have equal size")
+//	}
+//	copy(d.fb.Pix, img.Pix)
+//}
 
 //----------------------------------------------------------------------------
 

@@ -1,6 +1,7 @@
 package geom
 
 import (
+	"fmt"
 	"image"
 )
 
@@ -162,6 +163,10 @@ func (r Rectangle[T]) In(s Rectangle[T]) bool {
 	// does not require that r.Max.In(s).
 	return r.Min.X >= s.Min.X && r.Max.X <= s.Max.X &&
 		r.Min.Y >= s.Min.Y && r.Max.Y <= s.Max.Y
+}
+
+func (r Rectangle[T]) String() string {
+	return fmt.Sprintf("%s-%s", r.Min, r.Max)
 }
 
 func (r Rectangle[T]) AsCoord() (x, y, w, h T) {
